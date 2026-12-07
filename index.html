@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EsquemaFlash v1.1 — Edición Navidad · SM Company</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['Newsreader', 'Georgia', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-page: #faf8f4;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f2efe9;
+      --text-main: #1c1b18;
+      --text-muted: #5b5852;
+      --border-hairline: #e2ddd4;
+      --accent-burgundy: #881337;
+      --accent-burgundy-soft: rgba(136, 19, 55, 0.09);
+      --accent-fir: #14532d;
+      --accent-fir-soft: rgba(20, 83, 45, 0.09);
+    }
+
+    html.dark {
+      --bg-page: #121417;
+      --bg-surface: #191c21;
+      --bg-subtle: #22262d;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --border-hairline: #2d323b;
+      --accent-burgundy: #f43f5e;
+      --accent-burgundy-soft: rgba(244, 63, 94, 0.14);
+      --accent-fir: #34d399;
+      --accent-fir-soft: rgba(52, 211, 153, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Canvas fijo de nieve: NUNCA intercepta clics ni toques */
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none !important;
+      z-index: 0;
+    }
+
+    /* Contenedor principal siempre por encima del canvas */
+    #appShell {
+      position: relative;
+      z-index: 10;
+    }
+
+    .editorial-title {
+      font-family: 'Newsreader', Georgia, serif;
+    }
+
+    .surface-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+    }
+
+    .subtle-box {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+    }
+
+    .burgundy-badge {
+      color: var(--accent-burgundy);
+      background-color: var(--accent-burgundy-soft);
+      border: 1px solid color-mix(in srgb, var(--accent-burgundy) 26%, transparent);
+    }
+
+    .fir-badge {
+      color: var(--accent-fir);
+      background-color: var(--accent-fir-soft);
+      border: 1px solid color-mix(in srgb, var(--accent-fir) 26%, transparent);
+    }
+
+    button {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:active {
+      transform: scale(0.985);
+    }
+
+    /* Tarjeta interactiva con giro 3D limpio y accesible */
+    .flashcard-stage {
+      perspective: 1200px;
+    }
+
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      min-height: 230px;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .flashcard-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 14px;
+      padding: 1.5rem;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .flashcard-back {
+      transform: rotateY(180deg);
+      background-color: var(--bg-subtle);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Canvas de copos discretos (pointer-events: none y z-index: 0) -->
+  <canvas id="snowCanvas" aria-hidden="true"></canvas>
+
+  <div id="appShell" class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <!-- Cabecera editorial -->
+    <header class="mb-6 flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-end sm:justify-between" style="border-color: var(--border-hairline);">
+      <div>
+        <div class="mb-2 flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">SM Company</span>
+          <span class="burgundy-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium">
+            <span aria-hidden="true">❄</span>
+            v1.1 · Edición Navidad
+          </span>
+          <span id="saveIndicator" class="text-xs" style="color: var(--text-muted);">Guardado local activo</span>
+        </div>
+        <h1 class="editorial-title text-3xl font-semibold tracking-tight sm:text-4xl">EsquemaFlash</h1>
+        <p class="mt-1 text-sm" style="color: var(--text-muted);">
+          Transforma apuntes en esquemas jerárquicos, tarjetas de estudio y autoevaluación instantánea.
+        </p>
+      </div>
+
+      <!-- Interruptores globales: Nieve y Tema -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btnToggleSnow"
+          type="button"
+          data-action="toggle-snow"
+          onclick="window.toggleSnow()"
+          class="subtle-box inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium transition hover:opacity-85"
+          aria-pressed="false"
+        >
+          <span aria-hidden="true">❄</span>
+          <span id="snowText">Nieve: Off</span>
+        </button>
+
+        <button
+          id="btnToggleTheme"
+          type="button"
+          data-action="toggle-theme"
+          onclick="window.toggleTheme()"
+          class="subtle-box inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium transition hover:opacity-85"
+        >
+          <span id="themeIcon" aria-hidden="true">☾</span>
+          <span id="themeText">Modo oscuro</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navegación principal por pestañas y barra de progreso -->
+    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <nav class="subtle-box inline-flex flex-wrap gap-1.5 p-1.5" aria-label="Secciones de EsquemaFlash">
+        <button
+          id="tabBtn-outline"
+          type="button"
+          data-action="switch-tab"
+          data-tab="outline"
+          onclick="window.switchTab('outline')"
+          class="rounded-lg px-3.5 py-2 text-sm font-medium transition"
+        >
+          Esquema
+        </button>
+        <button
+          id="tabBtn-flashcards"
+          type="button"
+          data-action="switch-tab"
+          data-tab="flashcards"
+          onclick="window.switchTab('flashcards')"
+          class="rounded-lg px-3.5 py-2 text-sm font-medium transition"
+        >
+          Flashcards (<span id="tabCardsCount">0</span>)
+        </button>
+        <button
+          id="tabBtn-test"
+          type="button"
+          data-action="switch-tab"
+          data-tab="test"
+          onclick="window.switchTab('test')"
+          class="rounded-lg px-3.5 py-2 text-sm font-medium transition"
+        >
+          Modo Test
+        </button>
+      </nav>
+
+      <!-- Progreso de dominio -->
+      <div class="flex items-center gap-3 text-xs">
+        <span id="masteryLabel" class="font-medium" style="color: var(--text-main);">0 / 0 dominadas (0%)</span>
+        <div class="h-2.5 w-28 overflow-hidden rounded-full" style="background-color: var(--bg-subtle); border: 1px solid var(--border-hairline);">
+          <div
+            id="masteryFill"
+            class="h-full rounded-full transition-all duration-300"
+            style="width: 0%; background-color: var(--accent-fir);"
+          ></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Aviso de estado no intrusivo -->
+    <div id="statusToast" class="fir-badge mb-5 hidden rounded-xl px-4 py-2.5 text-xs font-medium" role="status"></div>
+
+    <!-- PESTAÑA 1: APUNTES Y ESQUEMA -->
+    <section id="panel-outline" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- Editor de apuntes -->
+      <div class="surface-card p-5 lg:col-span-6">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Apuntes en español</h2>
+            <p class="text-xs" style="color: var(--text-muted);">
+              Detecta títulos, definiciones con <code>:</code>, viñetas y pasos (<em>Primero, Segundo, Tercero, Cuarto, Quinto, Por último</em>).
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              data-action="load-sample"
+              onclick="window.loadSampleNotes()"
+              class="subtle-box px-3 py-2 text-xs font-medium transition hover:opacity-80"
+            >
+              Cargar ejemplo
+            </button>
+            <button
+              type="button"
+              data-action="clear-notes"
+              onclick="window.clearAllNotes()"
+              class="subtle-box px-3 py-2 text-xs font-medium transition hover:opacity-80"
+            >
+              Limpiar
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="notesTextarea"
+          rows="16"
+          oninput="window.onNotesTyped()"
+          placeholder="Pega o escribe tus apuntes aquí...&#10;&#10;Ejemplo:&#10;Fases de un proyecto&#10;Primero: Analizar la necesidad real del usuario.&#10;Segundo: Diseñar una versión mínima y clara.&#10;Tercero: Probar todos los botones en móvil y ordenador.&#10;Por último: Publicar y recoger mejoras."
+          class="w-full resize-y rounded-xl border p-3.5 text-sm leading-relaxed outline-none transition focus:ring-2 focus:ring-zinc-400/40"
+          style="background-color: var(--bg-subtle); border-color: var(--border-hairline); color: var(--text-main);"
+        ></textarea>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            data-action="generate-outline"
+            onclick="window.generateOutlineAndCards(true)"
+            class="rounded-xl px-4 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
+            style="background-color: var(--accent-fir);"
+          >
+            Generar esquema
+          </button>
+          <span class="text-xs" style="color: var(--text-muted);">Sincronizado automáticamente</span>
+        </div>
+      </div>
+
+      <!-- Resultado del esquema -->
+      <div class="surface-card p-5 lg:col-span-6">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Esquema jerárquico</h2>
+            <p class="text-xs" style="color: var(--text-muted);">Estructura limpia lista para estudiar o exportar.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-action="copy-outline"
+              onclick="window.copyOutline()"
+              class="subtle-box px-3 py-2 text-xs font-medium transition hover:opacity-80"
+            >
+              Copiar esquema
+            </button>
+            <button
+              type="button"
+              data-action="export-outline"
+              onclick="window.exportOutlineFile()"
+              class="subtle-box px-3 py-2 text-xs font-medium transition hover:opacity-80"
+            >
+              Exportar .txt
+            </button>
+          </div>
+        </div>
+
+        <div id="outlineOutput" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: FLASHCARDS INTERACTIVAS -->
+    <section id="panel-flashcards" class="hidden space-y-5">
+      <!-- Barra superior de filtros y estadísticas -->
+      <div class="surface-card p-4 sm:p-5">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtros de tarjetas">
+            <button
+              id="filterBtn-all"
+              type="button"
+              data-action="filter-cards"
+              data-filter="all"
+              onclick="window.setCardFilter('all')"
+              class="rounded-lg px-3.5 py-2 text-xs font-medium transition"
+            >
+              Todas (<span id="countFilterAll">0</span>)
+            </button>
+            <button
+              id="filterBtn-review"
+              type="button"
+              data-action="filter-cards"
+              data-filter="review"
+              onclick="window.setCardFilter('review')"
+              class="rounded-lg px-3.5 py-2 text-xs font-medium transition"
+            >
+              Pendientes / Repasar (<span id="countFilterReview">0</span>)
+            </button>
+            <button
+              id="filterBtn-mastered"
+              type="button"
+              data-action="filter-cards"
+              data-filter="mastered"
+              onclick="window.setCardFilter('mastered')"
+              class="rounded-lg px-3.5 py-2 text-xs font-medium transition"
+            >
+              Dominadas (<span id="countFilterMastered">0</span>)
+            </button>
+          </div>
+
+          <button
+            type="button"
+            data-action="switch-tab"
+            data-tab="test"
+            onclick="window.switchTab('test')"
+            class="rounded-lg px-3.5 py-2 text-xs font-medium text-white transition hover:opacity-90"
+            style="background-color: var(--accent-burgundy);"
+          >
+            Practicar en Modo Test →
+          </button>
+        </div>
+      </div>
+
+      <!-- Visor principal de tarjeta individual con giro, Anterior/Siguiente y Me lo sé / Repasar luego -->
+      <div id="flashcardViewerWrap" class="mx-auto max-w-2xl space-y-4">
+        <div class="flex items-center justify-between text-xs" style="color: var(--text-muted);">
+          <span id="cardPositionLabel">Tarjeta 0 de 0</span>
+          <span id="cardStatusBadge" class="burgundy-badge rounded-full px-2.5 py-0.5 font-medium">Repasar luego</span>
+        </div>
+
+        <div class="flashcard-stage">
+          <div id="activeFlashcardInner" class="flashcard-inner">
+            <!-- Anverso -->
+            <div class="flashcard-face">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cardTopicFront" class="text-xs font-medium" style="color: var(--text-muted);">Tema</span>
+                <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Pregunta / Concepto</span>
+              </div>
+              <p id="cardFrontText" class="editorial-title my-4 text-center text-xl font-medium leading-snug sm:text-2xl">
+                Sin tarjetas disponibles
+              </p>
+              <div class="text-center">
+                <button
+                  type="button"
+                  data-action="flip-card"
+                  onclick="window.flipCard()"
+                  class="subtle-box px-4 py-2 text-xs font-medium transition hover:opacity-85"
+                >
+                  Girar tarjeta ↻
+                </button>
+              </div>
+            </div>
+
+            <!-- Reverso -->
+            <div class="flashcard-face flashcard-back">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cardTopicBack" class="text-xs font-medium" style="color: var(--text-muted);">Tema</span>
+                <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--accent-fir);">Explicación</span>
+              </div>
+              <p id="cardBackText" class="my-4 text-center text-base leading-relaxed sm:text-lg">
+                —
+              </p>
+              <div class="text-center">
+                <button
+                  type="button"
+                  data-action="flip-card"
+                  onclick="window.flipCard()"
+                  class="subtle-box px-4 py-2 text-xs font-medium transition hover:opacity-85"
+                >
+                  Ver pregunta ↺
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botones de control de la tarjeta -->
+        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <button
+            type="button"
+            data-action="prev-card"
+            onclick="window.prevCard()"
+            class="subtle-box px-3.5 py-2.5 text-xs font-medium transition hover:opacity-85"
+          >
+            ← Anterior
+          </button>
+
+          <button
+            type="button"
+            data-action="flip-card"
+            onclick="window.flipCard()"
+            class="subtle-box px-3.5 py-2.5 text-xs font-medium transition hover:opacity-85"
+          >
+            Girar tarjeta
+          </button>
+
+          <button
+            type="button"
+            data-action="mark-review"
+            onclick="window.markCurrentCard('review')"
+            class="rounded-xl px-3.5 py-2.5 text-xs font-medium text-white transition hover:opacity-90"
+            style="background-color: var(--accent-burgundy);"
+          >
+            Repasar luego
+          </button>
+
+          <button
+            type="button"
+            data-action="mark-mastered"
+            onclick="window.markCurrentCard('mastered')"
+            class="rounded-xl px-3.5 py-2.5 text-xs font-medium text-white transition hover:opacity-90"
+            style="background-color: var(--accent-fir);"
+          >
+            Me lo sé ✓
+          </button>
+        </div>
+
+        <div class="flex justify-end">
+          <button
+            type="button"
+            data-action="next-card"
+            onclick="window.nextCard()"
+            class="subtle-box px-4 py-2.5 text-xs font-medium transition hover:opacity-85"
+          >
+            Siguiente tarjeta →
+          </button>
+        </div>
+      </div>
+
+      <!-- Lista compacta de tarjetas filtradas para salto rápido -->
+      <div class="surface-card p-5">
+        <h3 class="mb-3 text-sm font-semibold">Índice rápido de tarjetas</h3>
+        <div id="cardsQuickList" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 3: MODO TEST -->
+    <section id="panel-test" class="hidden">
+      <div class="surface-card mx-auto max-w-2xl p-6 sm:p-8">
+        <div class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b pb-4" style="border-color: var(--border-hairline);">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Autoevaluación</span>
+            <h2 class="editorial-title text-2xl font-semibold">Modo Test</h2>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select
+              id="testPoolSelect"
+              onchange="window.startTestSession()"
+              class="rounded-lg border px-3 py-2 text-xs font-medium outline-none"
+              style="background-color: var(--bg-subtle); border-color: var(--border-hairline); color: var(--text-main);"
+            >
+              <option value="all">Todas las tarjetas</option>
+              <option value="review">Solo pendientes</option>
+            </select>
+            <button
+              type="button"
+              data-action="restart-test"
+              onclick="window.startTestSession()"
+              class="subtle-box px-3 py-2 text-xs font-medium transition hover:opacity-85"
+            >
+              Reiniciar test
+            </button>
+          </div>
+        </div>
+
+        <div id="testBody"></div>
+      </div>
+    </section>
+
+    <footer class="mt-10 flex flex-col items-center justify-between gap-2 border-t pt-5 text-xs sm:flex-row" style="border-color: var(--border-hairline); color: var(--text-muted);">
+      <span>SM Company · EsquemaFlash v1.1 · Edición Navidad</span>
+      <span>100% local · Sin conexión ni dependencias externas</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'sm_esquemaflash_v1_1_christmas';
+
+      const SAMPLE_TEXT = `Organización del estudio eficaz
+Planificación diaria: Establecer bloques cortos de concentración con descansos breves.
+Primero: Leer el tema completo para comprender la idea general antes de memorizar.
+Segundo: Subrayar únicamente conceptos clave, definiciones y relaciones causales.
+Tercero: Redactar un esquema jerárquico con palabras propias.
+Cuarto: Convertir cada apartado en preguntas cortas de autoevaluación.
+Quinto: Repasar las tarjetas pendientes en intervalos espaciados.
+Por último: Realizar un test sin mirar los apuntes para comprobar el dominio real.
+
+Reglas de oro de la memoria activa
+- Explicar el concepto en voz alta con ejemplos sencillos.
+- Priorizar las tarjetas marcadas como pendientes hasta dominarlas.`;
+
+      const defaultState = {
+        notes: SAMPLE_TEXT,
+        outline: [],
+        cards: [],
+        filter: 'all',
+        currentCardIndex: 0,
+        isFlipped: false,
+        theme: 'light',
+        snow: false,
+        activeTab: 'outline'
+      };
+
+      let state = loadState();
+      let saveTimer = null;
+
+      // Estado de sesión del Modo Test
+      let testSession = {
+        questions: [],
+        currentIndex: 0,
+        selectedOption: null,
+        checked: false,
+        score: 0
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            const fresh = { ...defaultState };
+            const parsed = parseSpanishNotes(fresh.notes, []);
+            fresh.outline = parsed.outline;
+            fresh.cards = parsed.cards;
+            return fresh;
+          }
+          const saved = JSON.parse(raw);
+          const merged = {
+            ...defaultState,
+            ...saved,
+            outline: Array.isArray(saved.outline) ? saved.outline : [],
+            cards: Array.isArray(saved.cards) ? saved.cards : []
+          };
+          if (merged.notes && merged.outline.length === 0) {
+            const parsed = parseSpanishNotes(merged.notes, merged.cards);
+            merged.outline = parsed.outline;
+            merged.cards = parsed.cards;
+          }
+          return merged;
+        } catch (err) {
+          const fallback = { ...defaultState };
+          const parsed = parseSpanishNotes(fallback.notes, []);
+          fallback.outline = parsed.outline;
+          fallback.cards = parsed.cards;
+          return fallback;
+        }
+      }
+
+      function saveState(immediate) {
+        const indicator = document.getElementById('saveIndicator');
+        if (indicator) indicator.textContent = 'Guardando...';
+
+        const commit = function () {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            if (indicator) indicator.textContent = 'Guardado localmente';
+          } catch (err) {
+            if (indicator) indicator.textContent = 'Aviso: almacenamiento local lleno';
+          }
+        };
+
+        if (immediate) {
+          clearTimeout(saveTimer);
+          commit();
+        } else {
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(commit, 220);
+        }
+      }
+
+      function showToast(message) {
+        const toast = document.getElementById('statusToast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('hidden');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(function () {
+          toast.classList.add('hidden');
+        }, 2600);
+      }
+
+      function escapeHtml(text) {
+        return String(text || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function normalizeWord(word) {
+        return String(word || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+      }
+
+      // Parser inteligente en español: títulos, definiciones (:), viñetas y pasos ordenados
+      function parseSpanishNotes(rawText, existingCards) {
+        const lines = String(rawText || '')
+          .split(/\r?\n/)
+          .map(function (line) { return line.trim(); })
+          .filter(Boolean);
+
+        const ordinalLookup = {
+          primero: '1.º Primero',
+          primera: '1.ª Primera',
+          segundo: '2.º Segundo',
+          segunda: '2.ª Segunda',
+          tercero: '3.º Tercero',
+          tercera: '3.ª Tercera',
+          tercer: '3.º Tercer',
+          cuarto: '4.º Cuarto',
+          cuarta: '4.ª Cuarta',
+          quinto: '5.º Quinto',
+          quinta: '5.ª Quinta',
+          sexto: '6.º Sexto',
+          sexta: '6.ª Sexta',
+          septimo: '7.º Séptimo',
+          septima: '7.ª Séptima',
+          octavo: '8.º Octavo',
+          octava: '8.ª Octava',
+          noveno: '9.º Noveno',
+          novena: '9.ª Novena',
+          decimo: '10.º Décimo',
+          decima: '10.ª Décima',
+          'por ultimo': 'Cierre · Por último',
+          finalmente: 'Cierre · Finalmente'
+        };
+
+        const outline = [];
+        let currentSection = null;
+
+        function getOrCreateSection(defaultTopic) {
+          if (!currentSection) {
+            currentSection = {
+              id: 'sec_' + (outline.length + 1),
+              topic: defaultTopic || 'Ideas principales',
+              items: []
+            };
+            outline.push(currentSection);
+          }
+          return currentSection;
+        }
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+
+          // 1. Pasos ordenados: Primero, Segundo, Tercero, Cuarto, Quinto, Por último...
+          const stepRegex = /^(primero|primera|segundo|segunda|tercero|tercera|tercer|cuarto|cuarta|quinto|quinta|sexto|sexta|s[eé]ptimo|s[eé]ptima|octavo|octava|noveno|novena|d[eé]cimo|d[eé]cima|por\s+[uú]ltimo|finalmente)\s*(?:[:.\-–—)]|\s+)\s*(.+)$/i;
+          const stepMatch = line.match(stepRegex);
+          if (stepMatch) {
+            const normKey = normalizeWord(stepMatch[1]).replace(/\s+/g, ' ');
+            const label = ordinalLookup[normKey] || stepMatch[1];
+            const sec = getOrCreateSection('Secuencia de pasos');
+            sec.items.push({
+              kind: 'step',
+              label: label,
+              text: stepMatch[2].trim()
+            });
+            continue;
+          }
+
+          // 2. Pasos numerados: "1. ..." o "1) ..."
+          const numMatch = line.match(/^(\d+)[.)]\s+(.+)$/);
+          if (numMatch) {
+            const sec = getOrCreateSection('Pasos numerados');
+            sec.items.push({
+              kind: 'step',
+              label: 'Paso ' + numMatch[1],
+              text: numMatch[2].trim()
+            });
+            continue;
+          }
+
+          // 3. Viñetas: "- ...", "* ...", "• ..."
+          const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
+          if (bulletMatch) {
+            const sec = getOrCreateSection('Puntos clave');
+            sec.items.push({
+              kind: 'bullet',
+              label: null,
+              text: bulletMatch[1].trim()
+            });
+            continue;
+          }
+
+          // 4. Definición con dos puntos: "Concepto: explicación"
+          const defMatch = line.match(/^([^:]{2,65}):\s+(.+)$/);
+          if (defMatch) {
+            const sec = getOrCreateSection('Conceptos y definiciones');
+            sec.items.push({
+              kind: 'definition',
+              label: defMatch[1].trim(),
+              text: defMatch[2].trim()
+            });
+            continue;
+          }
+
+          // 5. Título o encabezado de bloque (línea breve sin punto final)
+          if (line.length <= 75 && !/[.!?]$/.test(line)) {
+            currentSection = {
+              id: 'sec_' + (outline.length + 1),
+              topic: line,
+              items: []
+            };
+            outline.push(currentSection);
+            continue;
+          }
+
+          // 6. Párrafo o idea general dentro del bloque actual
+          const sec = getOrCreateSection('Notas generales');
+          sec.items.push({
+            kind: 'bullet',
+            label: null,
+            text: line
+          });
+        }
+
+        // Conservar estado de dominio previo si la pregunta coincide
+        const previousStatus = new Map();
+        (existingCards || []).forEach(function (c) {
+          if (c && c.front) {
+            previousStatus.set(c.front.trim().toLowerCase(), c.status || 'review');
+          }
+        });
+
+        const cards = [];
+        outline.forEach(function (sec) {
+          const steps = sec.items.filter(function (it) { return it.kind === 'step'; });
+          if (steps.length >= 2) {
+            const seqFront = 'Orden completo de pasos en «' + sec.topic + '»';
+            const seqBack = steps.map(function (s) { return s.label + ': ' + s.text; }).join(' → ');
+            cards.push({
+              id: 'card_' + cards.length + '_' + Math.random().toString(36).slice(2, 7),
+              topic: sec.topic,
+              front: seqFront,
+              back: seqBack,
+              status: previousStatus.get(seqFront.toLowerCase()) || 'review'
+            });
+          }
+
+          sec.items.forEach(function (item) {
+            let front = '';
+            let back = item.text;
+
+            if (item.kind === 'step') {
+              front = sec.topic + ' — ' + item.label;
+            } else if (item.kind === 'definition') {
+              front = '¿Qué es o en qué consiste: ' + item.label + '?';
+            } else {
+              const preview = item.text.length > 64 ? item.text.slice(0, 61).trim() + '…' : item.text;
+              front = sec.topic + ': idea clave sobre «' + preview + '»';
+            }
+
+            cards.push({
+              id: 'card_' + cards.length + '_' + Math.random().toString(36).slice(2, 7),
+              topic: sec.topic,
+              front: front,
+              back: back,
+              status: previousStatus.get(front.toLowerCase()) || 'review'
+            });
+          });
+        });
+
+        return { outline: outline, cards: cards };
+      }
+
+      function getFilteredCards() {
+        return state.cards.filter(function (card) {
+          if (state.filter === 'review') return card.status !== 'mastered';
+          if (state.filter === 'mastered') return card.status === 'mastered';
+          return true;
+        });
+      }
+
+      function renderOutline() {
+        const container = document.getElementById('outlineOutput');
+        if (!container) return;
+
+        if (!state.outline.length) {
+          container.innerHTML =
+            '<div class="subtle-box p-6 text-center text-sm" style="color: var(--text-muted);">' +
+            'Escribe o pega tus apuntes a la izquierda y pulsa <strong>Generar esquema</strong>.' +
+            '</div>';
+          return;
+        }
+
+        container.innerHTML = state.outline
+          .map(function (sec, idx) {
+            const listHtml = sec.items.length
+              ? '<ul class="mt-2.5 space-y-2 text-sm">' +
+                sec.items
+                  .map(function (item) {
+                    if (item.kind === 'step') {
+                      return (
+                        '<li class="flex items-start gap-2.5">' +
+                        '<span class="fir-badge mt-0.5 shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold">' +
+                        escapeHtml(item.label) +
+                        '</span>' +
+                        '<span class="leading-relaxed">' +
+                        escapeHtml(item.text) +
+                        '</span>' +
+                        '</li>'
+                      );
+                    }
+                    if (item.kind === 'definition') {
+                      return (
+                        '<li class="flex items-start gap-2">' +
+                        '<span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full" style="background-color: var(--accent-burgundy);"></span>' +
+                        '<span class="leading-relaxed"><strong>' +
+                        escapeHtml(item.label) +
+                        ':</strong> ' +
+                        escapeHtml(item.text) +
+                        '</span>' +
+                        '</li>'
+                      );
+                    }
+                    return (
+                      '<li class="flex items-start gap-2">' +
+                      '<span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full" style="background-color: var(--text-muted);"></span>' +
+                      '<span class="leading-relaxed">' +
+                      escapeHtml(item.text) +
+                      '</span>' +
+                      '</li>'
+                    );
+                  })
+                  .join('') +
+                '</ul>'
+              : '<p class="mt-2 text-xs" style="color: var(--text-muted);">Apartado sin subelementos.</p>';
+
+            return (
+              '<article class="subtle-box p-4">' +
+              '<div class="flex items-center justify-between gap-2">' +
+              '<h3 class="text-sm font-semibold">' +
+              (idx + 1) +
+              '. ' +
+              escapeHtml(sec.topic) +
+              '</h3>' +
+              '<span class="text-xs" style="color: var(--text-muted);">' +
+              sec.items.length +
+              (sec.items.length === 1 ? ' punto' : ' puntos') +
+              '</span>' +
+              '</div>' +
+              listHtml +
+              '</article>'
+            );
+          })
+          .join('');
+      }
+
+      function updateProgressAndCounts() {
+        const total = state.cards.length;
+        const mastered = state.cards.filter(function (c) { return c.status === 'mastered'; }).length;
+        const review = total - mastered;
+        const pct = total > 0 ? Math.round((mastered / total) * 100) : 0;
+
+        const setText = function (id, value) {
+          const el = document.getElementById(id);
+          if (el) el.textContent = value;
+        };
+
+        setText('tabCardsCount', total);
+        setText('countFilterAll', total);
+        setText('countFilterReview', review);
+        setText('countFilterMastered', mastered);
+        setText('masteryLabel', mastered + ' / ' + total + ' dominadas (' + pct + '%)');
+
+        const fill = document.getElementById('masteryFill');
+        if (fill) fill.style.width = pct + '%';
+
+        // Actualizar estilo visual de botones de filtro
+        ['all', 'review', 'mastered'].forEach(function (key) {
+          const btn = document.getElementById('filterBtn-' + key);
+          if (!btn) return;
+          const active = state.filter === key;
+          btn.style.backgroundColor = active ? 'var(--text-main)' : 'var(--bg-subtle)';
+          btn.style.color = active ? 'var(--bg-surface)' : 'var(--text-main)';
+        });
+      }
+
+      function renderFlashcardsView() {
+        updateProgressAndCounts();
+        const filtered = getFilteredCards();
+
+        if (state.currentCardIndex >= filtered.length) {
+          state.currentCardIndex = Math.max(0, filtered.length - 1);
+        }
+
+        const inner = document.getElementById('activeFlashcardInner');
+        const posLabel = document.getElementById('cardPositionLabel');
+        const statusBadge = document.getElementById('cardStatusBadge');
+        const topicFront = document.getElementById('cardTopicFront');
+        const topicBack = document.getElementById('cardTopicBack');
+        const frontText = document.getElementById('cardFrontText');
+        const backText = document.getElementById('cardBackText');
+        const quickList = document.getElementById('cardsQuickList');
+
+        if (inner) {
+          inner.classList.toggle('is-flipped', Boolean(state.isFlipped));
+        }
+
+        if (!filtered.length) {
+          if (posLabel) posLabel.textContent = 'Tarjeta 0 de 0';
+          if (statusBadge) {
+            statusBadge.textContent = 'Sin tarjetas';
+            statusBadge.className = 'subtle-box rounded-full px-2.5 py-0.5 font-medium';
+          }
+          if (topicFront) topicFront.textContent = 'EsquemaFlash';
+          if (topicBack) topicBack.textContent = 'EsquemaFlash';
+          if (frontText) {
+            frontText.textContent =
+              state.filter === 'mastered'
+                ? 'Aún no has marcado ninguna tarjeta como «Me lo sé».'
+                : state.filter === 'review'
+                ? 'No quedan tarjetas pendientes en este filtro.'
+                : 'Genera un esquema desde tus apuntes para crear tarjetas.';
+          }
+          if (backText) backText.textContent = 'Vuelve a la pestaña Esquema para añadir apuntes.';
+          if (quickList) quickList.innerHTML = '';
+          return;
+        }
+
+        const activeCard = filtered[state.currentCardIndex];
+        const isMastered = activeCard.status === 'mastered';
+
+        if (posLabel) {
+          posLabel.textContent = 'Tarjeta ' + (state.currentCardIndex + 1) + ' de ' + filtered.length;
+        }
+        if (statusBadge) {
+          statusBadge.textContent = isMastered ? 'Dominada ✓' : 'Repasar luego';
+          statusBadge.className = (isMastered ? 'fir-badge' : 'burgundy-badge') + ' rounded-full px-2.5 py-0.5 font-medium';
+        }
+        if (topicFront) topicFront.textContent = activeCard.topic || 'General';
+        if (topicBack) topicBack.textContent = activeCard.topic || 'General';
+        if (frontText) frontText.textContent = activeCard.front;
+        if (backText) backText.textContent = activeCard.back;
+
+        if (quickList) {
+          quickList.innerHTML = filtered
+            .map(function (card, idx) {
+              const selected = idx === state.currentCardIndex;
+              const done = card.status === 'mastered';
+              return (
+                '<button type="button" data-action="jump-card" data-index="' +
+                idx +
+                '" onclick="window.jumpToCard(' +
+                idx +
+                ')" class="subtle-box flex items-center justify-between gap-2 p-3 text-left text-xs transition hover:opacity-85" style="' +
+                (selected ? 'border-color: var(--accent-fir); font-weight: 600;' : '') +
+                '">' +
+                '<span class="truncate">' +
+                (idx + 1) +
+                '. ' +
+                escapeHtml(card.front) +
+                '</span>' +
+                '<span class="shrink-0 ' +
+                (done ? 'fir-badge' : 'burgundy-badge') +
+                ' rounded-full px-2 py-0.5">' +
+                (done ? 'Sé' : 'Repasar') +
+                '</span>' +
+                '</button>'
+              );
+            })
+            .join('');
+        }
+      }
+
+      // Modo Test de autoevaluación con opciones múltiples y puntuación final
+      function buildTestQuestions(pool) {
+        return pool.map(function (card, idx) {
+          const distractors = state.cards
+            .filter(function (other) { return other.id !== card.id && other.back !== card.back; })
+            .map(function (other) { return other.back; });
+
+          // Mezclar distractores y tomar hasta 3
+          const shuffledDistractors = distractors.sort(function () { return Math.random() - 0.5; }).slice(0, 3);
+          const options = [card.back].concat(shuffledDistractors).sort(function () { return Math.random() - 0.5; });
+
+          return {
+            index: idx,
+            cardId: card.id,
+            topic: card.topic,
+            prompt: card.front,
+            correctAnswer: card.back,
+            options: options
+          };
+        });
+      }
+
+      function renderTestView() {
+        const container = document.getElementById('testBody');
+        if (!container) return;
+
+        const questions = testSession.questions;
+        if (!questions.length) {
+          container.innerHTML =
+            '<div class="subtle-box p-6 text-center">' +
+            '<p class="text-sm font-medium">No hay tarjetas disponibles para este filtro de test.</p>' +
+            '<p class="mt-1 text-xs" style="color: var(--text-muted);">Cambia el selector superior a «Todas las tarjetas» o añade apuntes en la pestaña Esquema.</p>' +
+            '</div>';
+          return;
+        }
+
+        // Pantalla de puntuación final
+        if (testSession.currentIndex >= questions.length) {
+          const total = questions.length;
+          const score = testSession.score;
+          const percent = Math.round((score / total) * 100);
+
+          container.innerHTML =
+            '<div class="subtle-box p-6 text-center space-y-4">' +
+            '<span class="fir-badge inline-block rounded-full px-3 py-1 text-xs font-semibold">Test completado</span>' +
+            '<h3 class="editorial-title text-3xl font-semibold">Puntuación: ' +
+            score +
+            ' / ' +
+            total +
+            ' (' +
+            percent +
+            '%)</h3>' +
+            '<p class="text-sm" style="color: var(--text-muted);">' +
+            (percent >= 80
+              ? 'Dominio excelente. Las tarjetas acertadas se han marcado automáticamente como «Me lo sé».'
+              : 'Buen repaso. Las preguntas falladas quedan marcadas en «Repasar luego» para reforzarlas.') +
+            '</p>' +
+            '<div class="flex flex-wrap justify-center gap-2.5 pt-2">' +
+            '<button type="button" data-action="restart-test" onclick="window.startTestSession()" class="rounded-xl px-4 py-2.5 text-xs font-medium text-white" style="background-color: var(--accent-fir);">Repetir test</button>' +
+            '<button type="button" data-action="switch-tab" data-tab="flashcards" onclick="window.switchTab(\'flashcards\')" class="subtle-box px-4 py-2.5 text-xs font-medium">Ir a Flashcards</button>' +
+            '</div>' +
+            '</div>';
+          return;
+        }
+
+        const q = questions[testSession.currentIndex];
+        const hasMultipleChoices = q.options.length >= 2;
+
+        let optionsHtml = '';
+        if (hasMultipleChoices) {
+          optionsHtml =
+            '<div class="mt-4 space-y-2.5">' +
+            q.options
+              .map(function (opt, optIdx) {
+                const isSelected = testSession.selectedOption === optIdx;
+                const isRight = opt === q.correctAnswer;
+                let borderStyle = 'border-color: var(--border-hairline);';
+                let bgStyle = 'background-color: var(--bg-surface);';
+
+                if (testSession.checked) {
+                  if (isRight) {
+                    borderStyle = 'border-color: var(--accent-fir); border-width: 2px;';
+                    bgStyle = 'background-color: var(--accent-fir-soft);';
+                  } else if (isSelected && !isRight) {
+                    borderStyle = 'border-color: var(--accent-burgundy); border-width: 2px;';
+                    bgStyle = 'background-color: var(--accent-burgundy-soft);';
+                  }
+                } else if (isSelected) {
+                  borderStyle = 'border-color: var(--text-main); border-width: 2px;';
+                }
+
+                return (
+                  '<button type="button" data-action="select-test-option" data-opt="' +
+                  optIdx +
+                  '" onclick="window.selectTestOption(' +
+                  optIdx +
+                  ')" class="w-full rounded-xl border p-3.5 text-left text-sm leading-relaxed transition" style="' +
+                  borderStyle +
+                  ' ' +
+                  bgStyle +
+                  '">' +
+                  '<span class="mr-2 font-semibold">' +
+                  String.fromCharCode(65 + optIdx) +
+                  '.</span>' +
+                  escapeHtml(opt) +
+                  '</button>'
+                );
+              })
+              .join('') +
+            '</div>';
+        } else {
+          // Modo autoevaluación directa si solo existe 1 tarjeta en el mazo
+          optionsHtml = testSession.checked
+            ? '<div class="mt-4 rounded-xl border p-4 text-sm" style="background-color: var(--bg-surface); border-color: var(--border-hairline);">' +
+              '<div class="mb-1 text-xs font-semibold uppercase" style="color: var(--accent-fir);">Respuesta correcta</div>' +
+              escapeHtml(q.correctAnswer) +
+              '</div>'
+            : '';
+        }
+
+        const actionButtonsHtml = !testSession.checked
+          ? '<button type="button" data-action="check-test" onclick="window.checkTestAnswer()" class="rounded-xl px-4 py-2.5 text-xs font-medium text-white transition hover:opacity-90" style="background-color: var(--accent-fir);">' +
+            (hasMultipleChoices ? 'Comprobar respuesta' : 'Mostrar respuesta') +
+            '</button>'
+          : hasMultipleChoices
+          ? '<button type="button" data-action="next-test" onclick="window.nextTestQuestion()" class="rounded-xl px-4 py-2.5 text-xs font-medium text-white transition hover:opacity-90" style="background-color: var(--accent-burgundy);">' +
+            (testSession.currentIndex + 1 === questions.length ? 'Ver puntuación final' : 'Siguiente pregunta →') +
+            '</button>'
+          : '<div class="flex flex-wrap gap-2">' +
+            '<button type="button" onclick="window.resolveSingleTestCard(true)" class="rounded-xl px-4 py-2.5 text-xs font-medium text-white" style="background-color: var(--accent-fir);">La acerté ✓</button>' +
+            '<button type="button" onclick="window.resolveSingleTestCard(false)" class="rounded-xl px-4 py-2.5 text-xs font-medium text-white" style="background-color: var(--accent-burgundy);">Fallé · Repasar</button>' +
+            '</div>';
+
+        container.innerHTML =
+          '<div class="subtle-box p-5">' +
+          '<div class="mb-2 flex items-center justify-between text-xs" style="color: var(--text-muted);">' +
+          '<span>Pregunta ' +
+          (testSession.currentIndex + 1) +
+          ' de ' +
+          questions.length +
+          ' · ' +
+          escapeHtml(q.topic || 'General') +
+          '</span>' +
+          '<span>Aciertos: ' +
+          testSession.score +
+          '</span>' +
+          '</div>' +
+          '<p class="text-base font-semibold leading-snug sm:text-lg">' +
+          escapeHtml(q.prompt) +
+          '</p>' +
+          optionsHtml +
+          '<div class="mt-5 flex justify-end">' +
+          actionButtonsHtml +
+          '</div>' +
+          '</div>';
+      }
+
+      // Funciones globales explícitas en window para máxima compatibilidad táctil y clic
+      window.switchTab = function (tabName) {
+        state.activeTab = tabName;
+        ['outline', 'flashcards', 'test'].forEach(function (name) {
+          const panel = document.getElementById('panel-' + name);
+          const btn = document.getElementById('tabBtn-' + name);
+          const isCurrent = name === tabName;
+          if (panel) panel.classList.toggle('hidden', !isCurrent);
+          if (btn) {
+            btn.style.backgroundColor = isCurrent ? 'var(--bg-surface)' : 'transparent';
+            btn.style.color = isCurrent ? 'var(--text-main)' : 'var(--text-muted)';
+            btn.style.boxShadow = isCurrent ? '0 1px 2px rgba(0, 0, 0, 0.06)' : 'none';
+          }
+        });
+
+        if (tabName === 'flashcards') {
+          renderFlashcardsView();
+        } else if (tabName === 'test') {
+          window.startTestSession();
+        }
+        saveState(true);
+      };
+
+      window.onNotesTyped = function () {
+        const textarea = document.getElementById('notesTextarea');
+        state.notes = textarea ? textarea.value : '';
+        const parsed = parseSpanishNotes(state.notes, state.cards);
+        state.outline = parsed.outline;
+        state.cards = parsed.cards;
+        renderOutline();
+        updateProgressAndCounts();
+        saveState(false);
+      };
+
+      window.generateOutlineAndCards = function (notify) {
+        const textarea = document.getElementById('notesTextarea');
+        state.notes = textarea ? textarea.value : '';
+        const parsed = parseSpanishNotes(state.notes, state.cards);
+        state.outline = parsed.outline;
+        state.cards = parsed.cards;
+        state.currentCardIndex = 0;
+        state.isFlipped = false;
+        renderOutline();
+        renderFlashcardsView();
+        updateProgressAndCounts();
+        saveState(true);
+        if (notify) {
+          showToast('Esquema generado (' + state.outline.length + ' bloques) y ' + state.cards.length + ' tarjetas listas.');
+        }
+      };
+
+      window.loadSampleNotes = function () {
+        const textarea = document.getElementById('notesTextarea');
+        if (textarea) textarea.value = SAMPLE_TEXT;
+        window.generateOutlineAndCards(true);
+      };
+
+      window.clearAllNotes = function () {
+        const textarea = document.getElementById('notesTextarea');
+        if (textarea) textarea.value = '';
+        state.notes = '';
+        state.outline = [];
+        state.cards = [];
+        state.currentCardIndex = 0;
+        state.isFlipped = false;
+        renderOutline();
+        renderFlashcardsView();
+        updateProgressAndCounts();
+        saveState(true);
+        showToast('Apuntes y tarjetas limpiados.');
+      };
+
+      window.copyOutline = function () {
+        if (!state.outline.length) {
+          showToast('No hay ningún esquema para copiar.');
+          return;
+        }
+        const text = buildPlainOutlineText();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(function () { fallbackCopyText(text); });
+        } else {
+          fallbackCopyText(text);
+        }
+        showToast('Esquema copiado al portapapeles.');
+      };
+
+      window.exportOutlineFile = function () {
+        if (!state.outline.length) {
+          showToast('Genera primero un esquema para exportar.');
+          return;
+        }
+        const content = 'ESQUEMAFLASH v1.1 · SM COMPANY\n================================\n\n' + buildPlainOutlineText();
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'esquemaflash-v1-1.txt';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('Archivo esquemaflash-v1-1.txt descargado.');
+      };
+
+      function buildPlainOutlineText() {
+        const lines = [];
+        state.outline.forEach(function (sec, idx) {
+          lines.push(idx + 1 + '. ' + sec.topic);
+          sec.items.forEach(function (item) {
+            if (item.kind === 'step') lines.push('   [' + item.label + '] ' + item.text);
+            else if (item.kind === 'definition') lines.push('   • ' + item.label + ': ' + item.text);
+            else lines.push('   • ' + item.text);
+          });
+          lines.push('');
+        });
+        return lines.join('\n').trim();
+      }
+
+      function fallbackCopyText(text) {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try {
+          document.execCommand('copy');
+        } catch (err) {}
+        document.body.removeChild(area);
+      }
+
+      // Controles de Flashcards
+      window.flipCard = function () {
+        const filtered = getFilteredCards();
+        if (!filtered.length) return;
+        state.isFlipped = !state.isFlipped;
+        const inner = document.getElementById('activeFlashcardInner');
+        if (inner) inner.classList.toggle('is-flipped', state.isFlipped);
+      };
+
+      window.prevCard = function () {
+        const filtered = getFilteredCards();
+        if (!filtered.length) return;
+        state.currentCardIndex = (state.currentCardIndex - 1 + filtered.length) % filtered.length;
+        state.isFlipped = false;
+        renderFlashcardsView();
+      };
+
+      window.nextCard = function () {
+        const filtered = getFilteredCards();
+        if (!filtered.length) return;
+        state.currentCardIndex = (state.currentCardIndex + 1) % filtered.length;
+        state.isFlipped = false;
+        renderFlashcardsView();
+      };
+
+      window.jumpToCard = function (index) {
+        const filtered = getFilteredCards();
+        if (index < 0 || index >= filtered.length) return;
+        state.currentCardIndex = index;
+        state.isFlipped = false;
+        renderFlashcardsView();
+      };
+
+      window.markCurrentCard = function (status) {
+        const filtered = getFilteredCards();
+        if (!filtered.length) return;
+        const current = filtered[state.currentCardIndex];
+        const target = state.cards.find(function (c) { return c.id === current.id; });
+        if (target) {
+          target.status = status;
+        }
+        state.isFlipped = false;
+        const nextFiltered = getFilteredCards();
+        if (nextFiltered.length > 0 && state.filter === 'all') {
+          state.currentCardIndex = (state.currentCardIndex + 1) % nextFiltered.length;
+        } else if (state.currentCardIndex >= nextFiltered.length) {
+          state.currentCardIndex = Math.max(0, nextFiltered.length - 1);
+        }
+        renderFlashcardsView();
+        saveState(true);
+        showToast(status === 'mastered' ? 'Tarjeta marcada como «Me lo sé».' : 'Tarjeta guardada en «Repasar luego».');
+      };
+
+      window.setCardFilter = function (filterKey) {
+        state.filter = filterKey;
+        state.currentCardIndex = 0;
+        state.isFlipped = false;
+        renderFlashcardsView();
+        saveState(true);
+      };
+
+      // Controles de Modo Test
+      window.startTestSession = function () {
+        const scopeSelect = document.getElementById('testPoolSelect');
+        const scope = scopeSelect ? scopeSelect.value : 'all';
+        const pool = scope === 'review'
+          ? state.cards.filter(function (c) { return c.status !== 'mastered'; })
+          : state.cards.slice();
+
+        const shuffled = pool.sort(function () { return Math.random() - 0.5; });
+        testSession = {
+          questions: buildTestQuestions(shuffled),
+          currentIndex: 0,
+          selectedOption: null,
+          checked: false,
+          score: 0
+        };
+        renderTestView();
+      };
+
+      window.selectTestOption = function (optIndex) {
+        if (testSession.checked) return;
+        testSession.selectedOption = optIndex;
+        renderTestView();
+      };
+
+      window.checkTestAnswer = function () {
+        const q = testSession.questions[testSession.currentIndex];
+        if (!q) return;
+
+        if (q.options.length >= 2) {
+          if (testSession.selectedOption === null) {
+            showToast('Selecciona una opción antes de comprobar.');
+            return;
+          }
+          const chosen = q.options[testSession.selectedOption];
+          const isCorrect = chosen === q.correctAnswer;
+          testSession.checked = true;
+
+          const cardRef = state.cards.find(function (c) { return c.id === q.cardId; });
+          if (isCorrect) {
+            testSession.score += 1;
+            if (cardRef) cardRef.status = 'mastered';
+          } else {
+            if (cardRef) cardRef.status = 'review';
+          }
+          updateProgressAndCounts();
+          saveState(true);
+          renderTestView();
+        } else {
+          testSession.checked = true;
+          renderTestView();
+        }
+      };
+
+      window.nextTestQuestion = function () {
+        testSession.currentIndex += 1;
+        testSession.selectedOption = null;
+        testSession.checked = false;
+        renderTestView();
+      };
+
+      window.resolveSingleTestCard = function (isCorrect) {
+        const q = testSession.questions[testSession.currentIndex];
+        if (!q) return;
+        const cardRef = state.cards.find(function (c) { return c.id === q.cardId; });
+        if (isCorrect) {
+          testSession.score += 1;
+          if (cardRef) cardRef.status = 'mastered';
+        } else {
+          if (cardRef) cardRef.status = 'review';
+        }
+        updateProgressAndCounts();
+        saveState(true);
+        window.nextTestQuestion();
+      };
+
+      // Modo Claro / Oscuro
+      function applyTheme() {
+        const isDark = state.theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        const icon = document.getElementById('themeIcon');
+        const label = document.getElementById('themeText');
+        if (icon) icon.textContent = isDark ? '☀' : '☾';
+        if (label) label.textContent = isDark ? 'Modo claro' : 'Modo oscuro';
+      }
+
+      window.toggleTheme = function () {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        saveState(true);
+      };
+
+      // Canvas de nieve discreta con pointer-events: none
+      const snowCanvas = document.getElementById('snowCanvas');
+      const snowCtx = snowCanvas ? snowCanvas.getContext('2d') : null;
+      let flakes = [];
+      let snowAnimId = null;
+
+      function resizeSnowCanvas() {
+        if (!snowCanvas) return;
+        snowCanvas.width = window.innerWidth;
+        snowCanvas.height = window.innerHeight;
+      }
+
+      function createFlakes() {
+        const count = Math.min(36, Math.max(16, Math.floor(window.innerWidth / 40)));
+        flakes = [];
+        for (let i = 0; i < count; i++) {
+          flakes.push({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            r: 1.4 + Math.random() * 2.1,
+            vy: 0.35 + Math.random() * 0.65,
+            vx: -0.25 + Math.random() * 0.5
+          });
+        }
+      }
+
+      function stepSnow() {
+        if (!state.snow || !snowCtx || !snowCanvas) {
+          snowAnimId = null;
+          return;
+        }
+        snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+        const isDark = state.theme === 'dark';
+        snowCtx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(136, 19, 55, 0.16)';
+
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          f.y += f.vy;
+          f.x += f.vx;
+          if (f.y > snowCanvas.height + 6) {
+            f.y = -6;
+            f.x = Math.random() * snowCanvas.width;
+          }
+          if (f.x > snowCanvas.width + 6) f.x = -6;
+          if (f.x < -6) f.x = snowCanvas.width + 6;
+
+          snowCtx.beginPath();
+          snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          snowCtx.fill();
+        }
+        snowAnimId = requestAnimationFrame(stepSnow);
+      }
+
+      function applySnow() {
+        const btn = document.getElementById('btnToggleSnow');
+        const label = document.getElementById('snowText');
+        const active = Boolean(state.snow);
+
+        if (btn) btn.setAttribute('aria-pressed', String(active));
+        if (label) label.textContent = active ? 'Nieve: On' : 'Nieve: Off';
+
+        if (!snowCanvas || !snowCtx) return;
+
+        if (active) {
+          resizeSnowCanvas();
+          if (!flakes.length) createFlakes();
+          if (!snowAnimId) snowAnimId = requestAnimationFrame(stepSnow);
+        } else {
+          if (snowAnimId) {
+            cancelAnimationFrame(snowAnimId);
+            snowAnimId = null;
+          }
+          snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+        }
+      }
+
+      window.toggleSnow = function () {
+        state.snow = !state.snow;
+        applySnow();
+        saveState(true);
+      };
+
+      window.addEventListener('resize', function () {
+        if (state.snow) resizeSnowCanvas();
+      });
+
+      // Inicialización limpia al cargar el DOM
+      function initApp() {
+        applyTheme();
+        applySnow();
+        const textarea = document.getElementById('notesTextarea');
+        if (textarea) textarea.value = state.notes || '';
+        renderOutline();
+        renderFlashcardsView();
+        updateProgressAndCounts();
+        window.switchTab(state.activeTab || 'outline');
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
